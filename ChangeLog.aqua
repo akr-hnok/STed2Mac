@@ -1,3 +1,16 @@
+2026-11-11  Akira <akr-hnok>  (no-hardware MIDI input verification)
+
+	Verified the CoreMIDI input path end-to-end without hardware.
+	testdata/test_midi_in_aqua.m compiles the actual midi_in.c with
+	USE_AQUA and injects notes from a virtual MIDI source through the
+	hot-plug notification path (note: CoreMIDI setup notifications are
+	delivered on the creating thread's run loop, which NSApplication
+	provides in the real app). testdata/midi_virtual_keyboard.m is a
+	stand-alone virtual MIDI keyboard for manual testing. The real
+	STed2.app received a 20-second injected note stream without any
+	instability. Remaining manual check: enter the record screen and
+	confirm that playing a key starts recording.
+
 2026-11-11  Akira <akr-hnok>  (CoreMIDI input)
 
 	Implemented MIDI input on macOS, making realtime recording from a
