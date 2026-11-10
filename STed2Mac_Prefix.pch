@@ -1,0 +1,18 @@
+//
+// Prefix header for all source files of the 'STed2_aqua2' target in the 'STed2_aqua2' project
+//
+
+#ifdef __OBJC__
+    #import <Cocoa/Cocoa.h>
+#endif
+
+//  Common configurations
+#define HAVE_CONFIG_H 1
+
+//  This codebase (originally written for X680x0 / classic UNIX) uses strcpy()
+//  with overlapping source and destination buffers in many places. Modern
+//  fortified libc aborts on such overlap (__strcpy_chk "buffer overlap").
+//  Route strcpy() through memmove(), which is a semantic superset of strcpy()
+//  (it copies exactly strlen(src)+1 bytes) and tolerates overlap.
+#include <string.h>
+#define strcpy(dst, src) memmove((dst), (src), strlen(src) + 1)
