@@ -9,3 +9,18 @@ with GPL2.
   For the original STed2 and its X Window version, see the "README" file.
 
   June 1, 2003. Toshi Nagata <alchemist_n@nifty.com>
+
+
+Building on modern macOS
+========================
+
+  As of November 2026, this project builds with the current Xcode
+(tested with Xcode 27 / macOS 27 SDK) and produces a universal
+(arm64 + x86_64) binary:
+
+  % xcodebuild -project STed2Mac.xcodeproj -target STed2Mac \
+      -configuration Release
+
+  The result is build/Release/STed2.app. See ChangeLog.aqua
+(2026-11-11 entry) for the details of what had to be fixed for the
+modern toolchain.

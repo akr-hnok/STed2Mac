@@ -1,3 +1,47 @@
+2026-11-11  Akira <akr-hnok>  (revival for modern macOS, AI-assisted)
+
+	* General: Revived the project so that it builds and runs on
+	macOS 27 (Xcode 27, Apple Silicon). The last working environment
+	was Mac OS X 10.5/10.6 with ppc/i386.
+
+	* STed2Mac.xcodeproj/project.pbxproj: Replaced dead build
+	settings: ARCHS ppc/i386 -> $(ARCHS_STANDARD) (arm64 + x86_64),
+	SDKROOT macosx10.5/10.6 -> macosx, MACOSX_DEPLOYMENT_TARGET 12.0,
+	GCC_C_LANGUAGE_STANDARD gnu99 -> gnu89 (the K&R-era codebase
+	relies on implicit function declarations, which are hard errors
+	in modern clang under C99+), and demoted
+	implicit-function-declaration/implicit-int back to warnings.
+
+	* sted2/sub/aqua/CoreMIDIRCPPlayer.m: AUMIDIController API
+	(AUMIDIControllerCreate/AUMIDIControllerMapChannelToAU) was
+	removed from the SDK. Reimplemented the internal DLS synth
+	endpoints ("Internal Synth"/"Internal Synth 2") with
+	MIDIDestinationCreate + a read proc that forwards messages to
+	the synth via MusicDeviceMIDIEvent/MusicDeviceSysEx.
+
+	* sted2/sub/aqua/CoreMIDIRCPPlayer.m (stop_coremidi_rcpplayer):
+	Fixed hanging notes on stop. Queued (prefetched, up to 1 second
+	ahead) events are now discarded with MIDIFlushOutput before
+	sending note-offs; previously queued note-ons were delivered
+	AFTER the note-offs and the notes never turned off. Note-offs
+	are now sent with timestamp 0 (immediately); the old code
+	double-converted host time through AudioConvertNanosToHostTime.
+
+	* STed2Mac_Prefix.pch: Route strcpy() through memmove() for the
+	whole target. The X68k-era code copies strings onto themselves
+	(strcpy(p, p+n)) in 30+ places; fortified modern libc aborts on
+	such overlap (__strcpy_chk).
+
+	* sted2/sted.c (option): Fixed bare "return ;" in a non-void
+	function (hard error in modern clang).
+
+	* testdata/: Added headless test harnesses used for the revival
+	verification: test_rcp_load (RCP parse), test_rcp_balance and
+	test_mid_balance (note on/off and sustain balance after
+	SMF->RCP conversion via itor), test_midi_timing (CoreMIDI
+	timestamped delivery check). Sample music data is NOT included
+	for copyright reasons.
+
 2003-06-22  Toshi Nagata <alchemist_n@nifty.com>
     * Implement MIDI output using CoreMIDI.
 	* Implement customization of key assign.
