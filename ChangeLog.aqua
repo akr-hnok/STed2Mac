@@ -1,3 +1,27 @@
+2026-11-11  Akira <akr-hnok>  (CoreMIDI input)
+
+	Implemented MIDI input on macOS, making realtime recording from a
+	USB-MIDI keyboard usable. All MIDI sources are connected to an
+	input port and incoming bytes are queued into a lock-free SPSC
+	ring buffer, which get_midi_data()/is_midi_in() now read when no
+	legacy #MIDI_PORT serial device is configured. MIDI thru bytes
+	(put_midi_data) are parsed (running status and 0xf0..0xf7 framed
+	SysEx) and played on the internal DLS synth, so the keyboard is
+	audible while recording. Device hot-plug is handled via a setup
+	notification that re-scans sources. Note: MIDIPortConnectSource
+	does not deduplicate, so connected sources are tracked explicitly
+	to avoid double delivery. Verified end-to-end with
+	testdata/test_coremidi_input.m, which injects notes through a
+	virtual MIDI source.
+
+	* sted2/sub/aqua/CoreMIDIRCPPlayer.m, CoreMIDIRCPPlayer.h:
+	Input port, ring buffer, source tracking, hot-plug rescan, and
+	synth thru (coremidi_input_*/coremidi_synth_put_byte).
+	* sted2/sub/midi_in.c: Route get_midi_data/is_midi_in/
+	put_midi_data to CoreMIDI when midi_port_name is empty.
+	* sted2/sub/rcdcheck.c (rcd_open_device): Initialize CoreMIDI
+	input at startup on Aqua.
+
 2026-11-11  Akira <akr-hnok>  (MIDI input path verification)
 
 	Verified the MIDI input path (sted2/sub/midi_in.c) with a new

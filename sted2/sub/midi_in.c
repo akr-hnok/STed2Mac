@@ -8,6 +8,10 @@
 
 #include "sted.h"
 
+#if defined(USE_AQUA)
+# include "CoreMIDIRCPPlayer.h"
+#endif
+
 static int midi_dev = -1;
 static int ismididevopened = 0;
 
@@ -47,6 +51,14 @@ int get_midi_data( void ) {
   static fd_set x;
   static struct timeval tp;
 
+#if defined(USE_AQUA)
+  /*  macOS has no serial MIDI device node; use CoreMIDI input instead.
+      (If #MIDI_PORT is explicitly set, keep the legacy serial path.)  */
+  if ( midi_port_name[0] == 0 ) {
+    return coremidi_input_get_byte();
+  }
+#endif
+
   open_midi_port( midi_port_name );
 
   if ( ismididevopened > 0 ) {
@@ -73,6 +85,12 @@ int is_midi_in( void ) {
   static fd_set x;
   static struct timeval tp;
 
+#if defined(USE_AQUA)
+  if ( midi_port_name[0] == 0 ) {
+    return coremidi_input_available();
+  }
+#endif
+
   open_midi_port( midi_port_name );
 
   if ( ismididevopened > 0 ) {
@@ -90,6 +108,14 @@ int is_midi_in( void ) {
 }
 
 void put_midi_data ( char data ) {
+
+#if defined(USE_AQUA)
+  if ( midi_port_name[0] == 0 ) {
+    /*  MIDI thru: play the byte stream on the internal DLS synth  */
+    coremidi_synth_put_byte( data );
+    return;
+  }
+#endif
 
   if ( ismididevopened > 0 ) {
     write( midi_dev, &data, 1 );

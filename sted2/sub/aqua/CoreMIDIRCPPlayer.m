@@ -15,6 +15,7 @@
 /*  AUMIDIController.h was removed from the modern SDK; use MIDIDestinationCreate instead  */
 #include <AudioUnit/MusicDevice.h>
 #include <unistd.h>
+#include <stdatomic.h>
 
 #define kMaxNumberOfPorts 2
 #define kMaxPrefetchMicroseconds 1000000
@@ -97,6 +98,139 @@ static AUNode sMixer;
 static AUNode sOutput;
 static MusicDeviceComponent sMusicDev, sMusicDev2;
 static MIDIEndpointRef sInternalSynthDest[2];
+
+/* =================  MIDI input (for keyboard recording)  ================ */
+
+#define kMIDIInputBufferSize  8192  /*  Must be a power of two  */
+
+static MIDIPortRef sMIDIInputPortRef = NULL;
+static unsigned char sMIDIInputBuffer[kMIDIInputBufferSize];
+static _Atomic unsigned int sMIDIInputWriteIndex = 0;
+static _Atomic unsigned int sMIDIInputReadIndex = 0;
+
+/*  Sources already connected to our input port (MIDIPortConnectSource does
+    NOT deduplicate: connecting the same source twice delivers every message
+    twice, so we must track the connections ourselves)  */
+#define kMaxConnectedSources 64
+static MIDIEndpointRef sConnectedSources[kMaxConnectedSources];
+static int sNumConnectedSources = 0;
+
+static void
+InputMIDIReadProc(const MIDIPacketList *pktlist, void *readProcRefCon, void *srcConnRefCon)
+{
+	/*  Called on CoreMIDI's delivery thread.
+	    Single-producer/single-consumer ring buffer; drop on overflow  */
+	MIDIPacket *packet = (MIDIPacket *)&pktlist->packet[0];
+	UInt32 i, j;
+	for (i = 0; i < pktlist->numPackets; i++) {
+		for (j = 0; j < packet->length; j++) {
+			unsigned int w = atomic_load_explicit(&sMIDIInputWriteIndex, memory_order_relaxed);
+			unsigned int next = (w + 1) & (kMIDIInputBufferSize - 1);
+			if (next == atomic_load_explicit(&sMIDIInputReadIndex, memory_order_acquire))
+				return;  /*  Buffer full: drop the rest  */
+			sMIDIInputBuffer[w] = packet->data[j];
+			atomic_store_explicit(&sMIDIInputWriteIndex, next, memory_order_release);
+		}
+		packet = MIDIPacketNext(packet);
+	}
+}
+
+void
+coremidi_input_rescan(void)
+{
+	/*  (Re-)connect the input port to every MIDI source in the system  */
+	ItemCount i, n;
+	int j, k;
+	if (sMIDIInputPortRef == NULL)
+		return;
+	n = MIDIGetNumberOfSources();
+
+	/*  Connect newly appeared sources  */
+	for (i = 0; i < n; i++) {
+		MIDIEndpointRef src = MIDIGetSource(i);
+		int found = 0;
+		if (src == NULL)
+			continue;
+		for (j = 0; j < sNumConnectedSources; j++) {
+			if (sConnectedSources[j] == src) {
+				found = 1;
+				break;
+			}
+		}
+		if (!found && sNumConnectedSources < kMaxConnectedSources) {
+			if (MIDIPortConnectSource(sMIDIInputPortRef, src, NULL) == noErr)
+				sConnectedSources[sNumConnectedSources++] = src;
+		}
+	}
+
+	/*  Disconnect sources that have disappeared  */
+	for (j = 0; j < sNumConnectedSources; ) {
+		int stillThere = 0;
+		for (i = 0; i < n; i++) {
+			if (MIDIGetSource(i) == sConnectedSources[j]) {
+				stillThere = 1;
+				break;
+			}
+		}
+		if (stillThere) {
+			j++;
+		} else {
+			MIDIPortDisconnectSource(sMIDIInputPortRef, sConnectedSources[j]);
+			for (k = j + 1; k < sNumConnectedSources; k++)
+				sConnectedSources[k - 1] = sConnectedSources[k];
+			sNumConnectedSources--;
+		}
+	}
+}
+
+static void
+MIDISetupChangeNotifyProc(const MIDINotification *message, void *refCon)
+{
+	/*  Re-scan sources when devices are added or removed  */
+	coremidi_input_rescan();
+}
+
+void
+coremidi_input_init(void)
+{
+	CoreMIDIInitIfNeeded();
+	if (sMIDIInputPortRef == NULL) {
+		if (MIDIInputPortCreate(sMIDIClientRef, CFSTR("STed2 input port"),
+								InputMIDIReadProc, NULL, &sMIDIInputPortRef) != noErr) {
+			sMIDIInputPortRef = NULL;
+			return;
+		}
+		coremidi_input_rescan();
+	}
+}
+
+int
+coremidi_input_available(void)
+{
+	unsigned int w, r;
+	if (sMIDIInputPortRef == NULL)
+		return 0;
+	w = atomic_load_explicit(&sMIDIInputWriteIndex, memory_order_acquire);
+	r = atomic_load_explicit(&sMIDIInputReadIndex, memory_order_relaxed);
+	return (w != r) ? 1 : 0;
+}
+
+int
+coremidi_input_get_byte(void)
+{
+	unsigned int r, w;
+	int byte;
+	coremidi_input_init();
+	if (sMIDIInputPortRef == NULL)
+		return -1;
+	r = atomic_load_explicit(&sMIDIInputReadIndex, memory_order_relaxed);
+	w = atomic_load_explicit(&sMIDIInputWriteIndex, memory_order_acquire);
+	if (r == w)
+		return -1;
+	byte = sMIDIInputBuffer[r];
+	atomic_store_explicit(&sMIDIInputReadIndex, (r + 1) & (kMIDIInputBufferSize - 1), memory_order_release);
+	return byte;
+}
 
 /*  MIDI read proc: forward incoming MIDI messages to the DLS synth AudioUnit  */
 static void
@@ -193,7 +327,7 @@ CoreMIDIInitIfNeeded(void)
 {
 	int i;
 	if (sMIDIClientRef == NULL) {
-		MIDIClientCreate(CFSTR("STed2 Mac"), NULL, NULL, &sMIDIClientRef);
+		MIDIClientCreate(CFSTR("STed2 Mac"), MIDISetupChangeNotifyProc, NULL, &sMIDIClientRef);
 		if (sMIDIOutputPortRef == NULL)
 			MIDIOutputPortCreate(sMIDIClientRef, CFSTR("STed2 output port"), &sMIDIOutputPortRef);
 		if (sGraph == NULL)
@@ -523,4 +657,85 @@ void
 exit_coremidi_rcpplayer(void)
 {
 	/* Do nothing */
+}
+
+/* ============  MIDI thru: route md_put bytes to the internal synth  ============ */
+
+static unsigned char sThruMessage[3];
+static int sThruBytesNeeded = 0;
+static int sThruBytesReceived = 0;
+static unsigned char sThruRunningStatus = 0;
+static unsigned char sThruSysexBuffer[kMaxMIDIMessageSize];
+static int sThruSysexLength = 0;
+static int sThruInSysex = 0;
+
+static void
+ThruDispatchMessage(void)
+{
+	if (sMusicDev == NULL || sThruBytesReceived == 0)
+		return;
+	MusicDeviceMIDIEvent(sMusicDev, sThruMessage[0],
+						 sThruBytesReceived > 1 ? sThruMessage[1] : 0,
+						 sThruBytesReceived > 2 ? sThruMessage[2] : 0, 0);
+}
+
+void
+coremidi_synth_put_byte(char c)
+{
+	unsigned char b = (unsigned char)c;
+	CoreMIDIInitIfNeeded();
+
+	/*  System realtime messages may appear anywhere; the synth ignores them  */
+	if (b >= 0xf8)
+		return;
+
+	if (sThruInSysex) {
+		if (b == 0xf7) {
+			if (sThruSysexLength < kMaxMIDIMessageSize)
+				sThruSysexBuffer[sThruSysexLength++] = b;
+			if (sMusicDev != NULL && sThruSysexLength > 0)
+				MusicDeviceSysEx(sMusicDev, sThruSysexBuffer, sThruSysexLength);
+			sThruInSysex = 0;
+			sThruSysexLength = 0;
+		} else if (b >= 0x80) {
+			sThruInSysex = 0;  /*  Aborted sysex  */
+			sThruSysexLength = 0;
+		} else if (sThruSysexLength < kMaxMIDIMessageSize) {
+			sThruSysexBuffer[sThruSysexLength++] = b;
+		}
+		return;
+	}
+
+	if (b == 0xf0) {
+		/*  MusicDeviceSysEx expects the complete 0xf0..0xf7 framed message  */
+		sThruInSysex = 1;
+		sThruSysexBuffer[0] = 0xf0;
+		sThruSysexLength = 1;
+		return;
+	}
+
+	if (b >= 0x80) {
+		/*  New channel status byte (0xf1..0xf7 system common: ignored)  */
+		if (b < 0xf0) {
+			int type = b & 0xf0;
+			sThruRunningStatus = b;
+			sThruMessage[0] = b;
+			sThruBytesNeeded = (type == 0xc0 || type == 0xd0) ? 2 : 3;
+			sThruBytesReceived = 1;
+		}
+		return;
+	}
+
+	/*  Data byte (handles running status)  */
+	if (sThruBytesReceived == 0 && sThruRunningStatus != 0) {
+		sThruMessage[0] = sThruRunningStatus;
+		sThruBytesReceived = 1;
+	}
+	if (sThruBytesReceived > 0 && sThruBytesReceived < sThruBytesNeeded) {
+		sThruMessage[sThruBytesReceived++] = b;
+		if (sThruBytesReceived == sThruBytesNeeded) {
+			ThruDispatchMessage();
+			sThruBytesReceived = (sThruRunningStatus != 0) ? 1 : 0;
+		}
+	}
 }

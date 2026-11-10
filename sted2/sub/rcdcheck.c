@@ -175,6 +175,13 @@ void rcd_check( void ) {
 }
 
 void rcd_open_device( void ) {
+#if defined(USE_AQUA)
+  if ( midi_port_name[0] == 0 ) {
+    /*  No serial MIDI device node exists on macOS: use CoreMIDI input  */
+    coremidi_input_init();
+    return;
+  }
+#endif
   open_midi_port( midi_port_name );
   return;
 }
