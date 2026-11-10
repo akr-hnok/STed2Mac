@@ -1,3 +1,20 @@
+2026-11-11  Akira <akr-hnok>  (MIDI input path verification)
+
+	Verified the MIDI input path (sted2/sub/midi_in.c) with a new
+	pseudo-terminal harness, testdata/test_midi_in.c. The POSIX
+	byte-level path (open_midi_port/get_midi_data/is_midi_in/
+	put_midi_data) works on macOS when midi_port_name points to a
+	readable serial device in raw mode. Note: macOS has no /dev node
+	for USB-MIDI devices, so recording from a MIDI keyboard requires
+	either a USB-serial MIDI interface (configured raw via stty, as
+	midi_in.c sets no termios itself) or a future CoreMIDI input
+	implementation. Also confirmed: a failed open is latched
+	(ismididevopened) and close_midi_port() does not reset it, so
+	the port is never retried within a session.
+
+	* testdata/test_midi_in.c: New harness. Injects note-on/off
+	byte streams through a pty and checks the full polling path.
+
 2026-11-11  Akira <akr-hnok>  (parser hardening)
 
 	Hardened the SMF/RCP parsers against corrupt or truncated input,
