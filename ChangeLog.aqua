@@ -1,3 +1,33 @@
+2026-11-11  Akira <akr-hnok>  (parser hardening)
+
+	Hardened the SMF/RCP parsers against corrupt or truncated input,
+	using AddressSanitizer/UBSan builds of the test harnesses plus
+	mutation fuzzing (testdata/fuzz.py). About 560 crashing or
+	hanging fuzz cases were reduced to zero. Valid files convert
+	and parse with identical results as before.
+
+	* sted2/itor/itor.c: Added itor_set_input_size() and clamp all
+	input reads in get_data() (zero-fill past EOF). Reject absurd
+	MTrk chunk sizes. Clamp meta-event text length to the local
+	buffer. Guard the bar-length table index. flash(): bail out on
+	non-positive dx (corrupt bar data caused infinite loops) and on
+	track-buffer overflow (which previously also flooded stderr).
+	Fixed signed integer overflow in 32-bit chunk length math.
+
+	* sted2/sayleen/rcptomid.c (rcptomid_read_rcp_header): Reject
+	files shorter than the fixed header, clamp the track count to
+	RCP_MAX_TRACKS, bounds-check each track header and clamp its
+	data size to the file length. Guard against tempo == 0.
+	(rcptomid_set_new_event): require 4 readable bytes per event.
+
+	* sted2/sub/aqua/rcp_player.c (rcpplayer_next_midi_event): Fixed
+	possibly negative note index from C's signed '%'.
+
+	* sted2/file.c (smfload), sted2/sted.h: Pass the real SMF file
+	size to itor via itor_set_input_size().
+
+	* testdata/fuzz.py: Mutation fuzz driver used for the above.
+
 2026-11-11  Akira <akr-hnok>  (revival for modern macOS, AI-assisted)
 
 	* General: Revived the project so that it builds and runs on

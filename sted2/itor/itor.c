@@ -49,8 +49,16 @@ static int sameflag;
 
 static unsigned char *rcpptr, *lastptr;
 static unsigned char *inptr, *buf;
+static long	insize = 0x7fffffff;	/* set via itor_set_input_size(); default: unbounded (legacy behavior) */
+
+void itor_set_input_size( long size )
+{
+  insize = size > 0 ? size : 0x7fffffff;
+}
+
 static unsigned char *note, *note_data;
-static int incount;
+static long incount;
+static int entry_overflow;
 static int tc;
 static int fmt;
 static int pt;
@@ -125,7 +133,17 @@ static void destroy_mem( void )
 
 static void get_data( unsigned char *s, int bc )
 {
-  memmove( ( char * )s, ( char *)( inptr + incount ), bc );
+  long avail = insize - incount;
+  if ( bc > 0 ) {
+    if ( avail <= 0 ) {
+      memset( ( char * )s, 0, bc );
+    } else if ( bc > avail ) {
+      memmove( ( char * )s, ( char *)( inptr + incount ), ( size_t )avail );
+      memset( ( char * )s + avail, 0, bc - ( int )avail );
+    } else {
+      memmove( ( char * )s, ( char *)( inptr + incount ), bc );
+    }
+  }
   incount += bc;
 
   return;
@@ -224,7 +242,7 @@ static int proc_header( void )
     }
   }
   
-  std_head.length = b[4]*256*256*256 + b[5]*65536 + b[6]*256 + b[7];
+  std_head.length = b[4]*256*256*256UL + b[5]*65536UL + b[6]*256 + b[7];
   std_head.format = b[8]*256 + b[9];
   std_head.ntrks  = b[10]*256 + b[11];
   std_head.division = b[12]*256 + b[13];
@@ -305,7 +323,9 @@ static void entry( int d0, int d1, int d2, int d3 )
   note[ len++ ] = d3;
   
   if( len >= 65492+65536*3 ) {
-    fprintf( stderr, "Track buffer overflow\n" );
+    if( !entry_overflow )
+      fprintf( stderr, "Track buffer overflow\n" );
+    entry_overflow = 1;
     len-=4;
     return;
   }
@@ -318,15 +338,24 @@ static void flash( int dt )
   int dx, i, j;
   
   while( dt > 0 ) {
-    
+
+    if( entry_overflow )
+      return;
+
     if( dt <= 0xf0 ) {
       dx = dt;
     } else {
       dx = 0xf0;
     }
-    
+
     if( dx + barunit > barlen ) {
       dx = barlen - barunit;
+    }
+
+    /*  Corrupt bar data can make dx <= 0, which would loop forever  */
+    if( dx <= 0 ) {
+      fprintf( stderr, "itor: invalid bar length; truncating track\n" );
+      return;
     }
     
     for( i = 0; i < 16; i++ ) {
@@ -383,7 +412,7 @@ static void flash( int dt )
     if( ( barunit += dx ) == barlen ) {
       entry( 0xfd, 0x00, 0x00, 0x00 );
       barunit = 0;
-      if(barlenb[barno]>0 && trk>0){barlen=barlenb[barno];}
+      if(barno<2048 && barlenb[barno]>0 && trk>0){barlen=barlenb[barno];}
       barno++;
     }
     
@@ -818,7 +847,7 @@ static void proc_meta( int meta, unsigned char *text, int length )
       }
       break;
     case 0x58:
-      proc_beat( text[0], beat[ text[1] ] );
+      proc_beat( text[0], beat[ text[1] > 7 ? 7 : text[1] ] );
       beatflag = 1;
       break;
     case 0x21:
@@ -930,6 +959,9 @@ static int proc_next( void )
 	meta = buf[pt++];
 	length = get_delta(pt);
 	pt += d_byte;
+	if( length < 0 ) length = 0;
+	if( length > 4095 ) length = 4095;
+	if( pt + length > TRACK_LEN * 4 ) length = TRACK_LEN * 4 - pt;
 	strncpy0( text, buf + pt, length );
 	if( fmt == 1 || trk == 0 ) {
 	  proc_meta( meta, text, length );
@@ -1014,7 +1046,11 @@ static int proc_track( void )
   if( fmt == 1 || trk == 0 ) {
     get_data( b, 8 );
     strncpy(std_trk.chunk, b, 4);
-    std_trk.length = b[4]*256*256*256 + b[5]*65536 + b[6]*256 + b[7];
+    std_trk.length = b[4]*256*256*256UL + b[5]*65536UL + b[6]*256 + b[7];
+    if( std_trk.length < 0 || std_trk.length > TRACK_LEN * 4 ) {
+      fprintf( stderr, "Invalid SMF file (track size)\n" );
+      return 1;
+    }
     if( strncmp( std_trk.chunk, "MTrk", 4 ) ) {
       fprintf( stderr, "Invalid SMF file (MTrk)\n" );
       return 1;
@@ -1215,6 +1251,7 @@ int itor( unsigned char *smf_data, unsigned char *rcp_buf )
   /* allocate internal work memory */
   
   note_data = NULL;
+  entry_overflow = 0;
 
   if ( alloc_mem() != 0 ) return 0;
   

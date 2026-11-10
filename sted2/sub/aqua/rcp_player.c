@@ -145,6 +145,7 @@ rcpplayer_next_midi_event(long *step, unsigned char **ptr, int *length, int *por
 				/*  Note on: also increment the gate time  */
 				if (sPlayer.rcp.track[sPlayer.next_track].key != 0x80 ) {
 					n = (n + sPlayer.rcp.play_bias + sPlayer.rcp.track[sPlayer.next_track].key) % 128;
+				if (n < 0) n += 128;  /* C's % keeps the sign; keep the note index in 0..127 */
 				}
 				if (sPlayer.rcp.track[sPlayer.next_track].notes[n] != RCP_NOTE_EXPIRED)
 					sPlayer.rcp.track[sPlayer.next_track].notes[n] += sPlayer.delta_step;

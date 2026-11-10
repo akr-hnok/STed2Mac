@@ -292,6 +292,12 @@ int rcptomid_read_rcp_header( RCP_DATA *rcp ) {
 
   ptr = rcp->data;
 
+  /*  The fixed header (through the end of the user-exclusive area)
+      spans 0x0586 bytes; reject shorter/truncated files up front
+      (2026-11-11: bounds hardening)  */
+  if ( rcp->length < 0x0586 )
+    return -1;
+
   /* check 1st header */
 
   if ( strncmp( ptr, RCP_HEADER_STRING, 28 ) ==0 ) {
@@ -329,8 +335,10 @@ int rcptomid_read_rcp_header( RCP_DATA *rcp ) {
 
   rcp->tracks   = ptr[0x01e6];
   if ( rcp->tracks == 0 ) rcp->tracks = 18;
+  if ( rcp->tracks > RCP_MAX_TRACKS ) return -1;
   /*if ( rcp->tracks !=18 && rcp->tracks !=36 ) return 1;*/
 
+  if ( rcp->tempo == 0 ) rcp->tempo = 120;  /* corrupt header guard */
   t = 1000 * 1000 * 60 / rcp->tempo;
   TES_top->t1 = (int)((t>>16)&0xff);
   TES_top->t2 = (int)((t>> 8)&0xff);
@@ -365,7 +373,14 @@ int rcptomid_read_rcp_header( RCP_DATA *rcp ) {
     base = base + size;
     rcp->track[t].top = base;
 
+    /*  Track header must fit in the file (2026-11-11: bounds hardening)  */
+    if ( base < 0 || base + 8 + RCP_MAX_COMMENT_SIZE > rcp->length )
+      return -1;
+
     size = ptr[base+0] + ptr[base+1]*256;
+    /*  Clamp a corrupt track size to the available data  */
+    if ( size < 0 || base + size > rcp->length )
+      size = (int)(rcp->length - base);
     rcp->track[t].size = size;
 
     ch = ptr[base+4];
@@ -471,7 +486,7 @@ int rcptomid_set_new_event( RCP_DATA *rcp, int t ) {
   data = rcp->data;
   ptr  = rcp->track[t].current_ptr;
 
-  if ( ptr > rcp->track[t].top + rcp->track[t].size ) {
+  if ( ptr + 4 > rcp->track[t].top + rcp->track[t].size ) {
     rcp->track[t].finished = FLAG_TRUE;
     return -1;
   }

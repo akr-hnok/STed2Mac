@@ -261,6 +261,7 @@ extern char KEY_OPT1[];
 extern char KEY_OPT2[];
 
 extern int itor( char *, char * );
+extern void itor_set_input_size( long );
 extern int STed_MeasureConversion( int track );
 extern void Exit(int);
 #define exit Exit

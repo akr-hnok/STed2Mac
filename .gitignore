@@ -22,3 +22,10 @@ testdata/test_rcp_load
 testdata/test_rcp_balance
 testdata/test_mid_balance
 testdata/test_midi_timing
+
+# ASan harness binaries and symbols
+testdata/*_asan
+testdata/*.dSYM/
+
+# Fuzz corpus (generated, derived from copyrighted samples)
+testdata/fuzz_corpus/

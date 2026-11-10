@@ -134,6 +134,7 @@ static int smfload( char *fna ) {
   rcpbuf = (unsigned char *)malloc(sizeof(unsigned char)*DATA_ADR_SIZE);
   if ( rcpbuf == NULL ) {free(smfbuf);return(-1);}
   
+  itor_set_input_size(size);
   if ( (rcpsize=itor( smfbuf, rcpbuf )) == 0 ) {
     free(rcpbuf);free(smfbuf);return(-1);
   }

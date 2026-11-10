@@ -5,6 +5,7 @@
 #include "rcp_player.h"
 
 extern int itor(unsigned char *smf_data, unsigned char *rcp_buf);
+extern void itor_set_input_size(long size);
 
 #define DATA_ADR_SIZE (1024*1024*4)
 
@@ -33,6 +34,7 @@ int main(int argc, char **argv)
 	fclose(fp);
 
 	rcpbuf = (unsigned char *)malloc(DATA_ADR_SIZE);
+	itor_set_input_size(size);
 	rcpsize = itor(smfbuf, rcpbuf);
 	free(smfbuf);
 	printf("%s: smf=%ld bytes -> rcp=%d bytes\n", argv[1], size, rcpsize);
