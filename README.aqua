@@ -24,3 +24,54 @@ Building on modern macOS
   The result is build/Release/STed2.app. See ChangeLog.aqua
 (2026-11-11 entry) for the details of what had to be fixed for the
 modern toolchain.
+
+
+MIDI devices on modern macOS
+============================
+
+  Both MIDI output and input work through CoreMIDI. The settings
+file is
+
+  ~/Library/Application Support/sted/sted2.cnf
+
+(copied from the application bundle on first launch).
+
+Output: the "#midi_device_output=" line selects the CoreMIDI
+destination for port 1 and 2 (comma separated). The name must
+exactly match the CoreMIDI name, which is the device name and the
+endpoint name joined with a hyphen (e.g. "IAC Driver-Bus 1").
+The default
+
+  #midi_device_output=Internal Synth, Internal Synth 2
+
+plays on the built-in DLS software synth. To play on an external
+hardware synthesizer, put its name as shown in "Audio MIDI Setup",
+e.g.
+
+  #midi_device_output=UM-ONE, UM-ONE
+
+  To use AU instruments hosted in GarageBand/Logic as the sound
+module, enable the IAC Driver in "Audio MIDI Setup" (MIDI Studio ->
+IAC Driver -> "Device is online") and point the output to its bus:
+
+  #midi_device_output=IAC Driver-Bus 1, IAC Driver-Bus 2
+
+(The exact IAC names may be localized; check them in Audio MIDI
+Setup. Note that no MIDI clock is sent, so this is for using the
+AU instruments purely as sound modules.)
+
+Input: a USB-MIDI keyboard works out of the box. Enter the record
+screen and play; recording starts on the first note, and the keys
+are audible through MIDI thru on the internal synth. Devices can
+be plugged/unplugged while STed2 is running.
+
+  If a legacy serial MIDI interface is needed instead, set
+"#midi_port=/dev/cu.usbserial-XXX" in sted2.cnf (this disables the
+CoreMIDI input path) and configure the port raw beforehand with
+"stty -f /dev/cu.usbserial-XXX raw".
+
+  testdata/midi_virtual_keyboard is a small tool that acts as a
+virtual MIDI keyboard sending a C major scale, useful for testing
+without hardware:
+
+  % ./testdata/midi_virtual_keyboard 60   # seconds
