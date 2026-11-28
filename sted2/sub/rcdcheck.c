@@ -143,7 +143,11 @@ void rcd_check( void ) {
   rcd->md_put = put_midi_data;
   rcd->md_get = get_midi_data;
   rcd->md_put2 = null_func_char;
+#if defined(USE_AQUA)
+  rcd->mix_out = coremidi_mix_out;  /* Nov.29.2026: real thru/mix output */
+#else
   rcd->mix_out = request_midi_data;
+#endif
 
   rcd->act = 0;
   rcd->sts = 1;

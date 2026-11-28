@@ -26,8 +26,13 @@ extern int  coremidi_input_source_count(void);
 extern void coremidi_input_init(void);
 extern void coremidi_input_rescan(void);
 
-/*  Route one outgoing byte (MIDI thru) to the internal DLS synth  */
+/*  Route one outgoing byte (MIDI thru) to the port A destination
+    (falls back to the internal DLS synth when unconfigured)  */
 extern void coremidi_synth_put_byte(char c);
+
+/*  RCD mix_out protocol: send one 0xff-terminated MIDI event to the
+    port A destination (same fallback as above)  */
+extern void coremidi_mix_out(char *p);
 
 #ifdef __OBJC__
 #import <Cocoa/Cocoa.h>

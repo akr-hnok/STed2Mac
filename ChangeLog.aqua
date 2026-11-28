@@ -1,3 +1,21 @@
+2026-11-29  Akira <akr-hnok>  (mix_out implementation)
+
+	The record screen's OUT MODE:THRU did not output anything: it goes
+	through rcd->mix_out (mix_one/mix_two), which on Aqua was bound to
+	request_midi_data() -- the UNIX pipe request protocol for an
+	external RCD player process, a no-op with the built-in CoreMIDI
+	player. The same dead path also served the on-screen keyboard
+	(mkeyb.c) and the initial exclusive (GM reset etc.) sends at song
+	load. Implemented coremidi_mix_out(), which parses the RCD mix_out
+	protocol (one MIDI event terminated by 0xff) and sends it to the
+	port A destination, falling back to the internal DLS synth when no
+	destination is configured.
+
+	* sted2/sub/aqua/CoreMIDIRCPPlayer.m, CoreMIDIRCPPlayer.h:
+	  coremidi_mix_out().
+	* sted2/sub/rcdcheck.c: bind rcd->mix_out to it under USE_AQUA.
+	* testdata/test_midi_in_aqua.m: exercise note/PC/sysex/bad input.
+
 2026-11-29  Akira <akr-hnok>  (MIDI thru to external output)
 
 	MIDI thru echoed md_put bytes only to the internal DLS synth, so

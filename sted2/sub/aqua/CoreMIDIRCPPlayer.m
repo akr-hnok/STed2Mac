@@ -827,3 +827,56 @@ coremidi_synth_put_byte(char c)
 		}
 	}
 }
+
+/*  RCD mix_out protocol: one MIDI event as a byte stream terminated by
+    0xff (see rcddef.h). Used by the record screen's OUT MODE:THRU
+    (mix_one/mix_two), the on-screen keyboard (mkeyb.c), and initial
+    exclusive (GM reset etc.) sends. Route to the port A destination,
+    falling back to the internal DLS synth when unconfigured  */
+void
+coremidi_mix_out(char *p)
+{
+	unsigned char buf[kMaxMIDIMessageSize];
+	int len = 0;
+	unsigned char b;
+
+	if (p == NULL)
+		return;
+	CoreMIDIInitIfNeeded();
+
+	while (len < kMaxMIDIMessageSize) {
+		b = (unsigned char)*p;
+		if (b == 0xff)
+			break;
+		buf[len++] = b;
+		p++;
+		if (buf[0] == 0xf0 && b == 0xf7)
+			break;   /*  sysex end; the 0xff terminator follows  */
+	}
+	if (len == 0 || buf[0] < 0x80)
+		return;
+
+	if (buf[0] == 0xf0) {
+		/*  CoreMIDI requires the complete F0..F7 framed message  */
+		if (buf[len-1] != 0xf7) {
+			if (len >= kMaxMIDIMessageSize)
+				return;
+			buf[len++] = 0xf7;
+		}
+		if (sDest[0] != NULL)
+			CoreMIDISend(buf, len, 0, 0);
+		else if (sMusicDev != NULL)
+			MusicDeviceSysEx(sMusicDev, buf, len);
+	} else if (buf[0] < 0xf0) {
+		int need = ((buf[0] & 0xf0) == 0xc0 || (buf[0] & 0xf0) == 0xd0) ? 2 : 3;
+		if (len < need)
+			return;
+		if (sDest[0] != NULL)
+			CoreMIDISend(buf, need, 0, 0);
+		else if (sMusicDev != NULL)
+			MusicDeviceMIDIEvent(sMusicDev, buf[0],
+								 need > 1 ? buf[1] : 0,
+								 need > 2 ? buf[2] : 0, 0);
+	}
+	/*  0xf1..0xf7 system common messages are ignored  */
+}

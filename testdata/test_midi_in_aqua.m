@@ -20,6 +20,7 @@ extern int  get_midi_data(void);
 extern int  is_midi_in(void);
 extern void put_midi_data(char);
 extern int  coremidi_input_source_count(void);
+extern void coremidi_mix_out(char *);
 
 /*  Stubs for the player engine (not exercised by this test)  */
 int    rcpplayer_init(unsigned char *data_ptr, long data_length) { return 0; }
@@ -144,13 +145,29 @@ main(void)
 	}
 	while (get_midi_data() >= 0) {}  /* drain */
 
-	/*  5. put_midi_data (MIDI thru -> 内蔵シンセ) が落ちないこと */
+	/*  5. put_midi_data (MIDI thru) が落ちないこと */
 	put_midi_data((char)0x90);
 	put_midi_data(0x40);
 	put_midi_data(0x7F);
 	put_midi_data(0x40);
 	put_midi_data(0x00);
 	printf("PASS: put_midi_data thru exercised (no crash)\n");
+
+	/*  6. coremidi_mix_out (RCD mix_out protocol) が落ちないこと */
+	{
+		char note[4]  = { (char)0x90, 0x40, 0x7F, (char)0xff };
+		char pc[3]    = { (char)0xC0, 0x05, (char)0xff };
+		char syx[8]   = { (char)0xF0, 0x7E, 0x7F, 0x09, 0x01, (char)0xF7, (char)0xff, 0 };
+		char syxnf[6] = { (char)0xF0, 0x7E, 0x7F, 0x09, 0x01, (char)0xff };  /* F7 無し */
+		char bad[3]   = { 0x40, 0x00, (char)0xff };  /* ステータス無し */
+		coremidi_mix_out(note);
+		coremidi_mix_out(pc);
+		coremidi_mix_out(syx);
+		coremidi_mix_out(syxnf);
+		coremidi_mix_out(bad);
+		coremidi_mix_out(NULL);
+		printf("PASS: coremidi_mix_out exercised (note/PC/sysex/bad input, no crash)\n");
+	}
 
 	MIDIEndpointDispose(src);
 	MIDIClientDispose(client);
