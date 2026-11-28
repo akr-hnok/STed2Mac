@@ -1,3 +1,30 @@
+2026-11-29  Akira <akr-hnok>  (recording clock, crash/garbage fixes)
+
+	Fixed the garbage values seen on the record screen (TEMPO: -1,
+	MEAS/STEP = 2048/ 1) that remained after the recording-clock fix.
+
+	CoreMIDIRCPPlayer.m included "rcddef.h" by bare name, and Xcode's
+	header map resolved it to sted2/itor/rcddef.h -- a different struct
+	layout. The recording-clock writes to rcd->stepcount/panel_tempo/
+	bar[]/step[] therefore landed at wrong offsets and corrupted memory
+	(TEMPO: -1). Include it by relative path "../../rcddef.h" instead;
+	verified the build now picks up sted2/rcddef.h.
+
+	STed_MeasureConversion() read bar_st[tr][i] even when the track's
+	measure table was empty (bar_st[tr][0] < 0, the normal case for a
+	fresh record buffer): i ran to MAX_BAR, the i==MAX_BAR-1 guard
+	missed, and bar became 2048. The same path also read past the
+	table's -1 terminator for normal songs once stepcount ran beyond
+	the last table entry. Now fall back to a linear conversion
+	(bar = count/barlen + 1) when the table is empty, and use
+	i>=MAX_BAR-1 as the loop-exit guard.
+
+	* sted2/sub/aqua/CoreMIDIRCPPlayer.m: include ../../rcddef.h.
+	* sted2/sub/rcdcheck.c: STed_MeasureConversion() fixes above.
+	* testdata/test_midi_in_aqua.m: harden against a real keyboard
+	  constantly sending data (wait for source-count growth, ordered
+	  sequence match, drain first).
+
 2026-11-29  Akira <akr-hnok>  (recording clock, follow-up)
 
 	Also mark rcd->bar[]/step[] dirty (negative) on every clock tick,

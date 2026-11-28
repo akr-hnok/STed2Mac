@@ -22,6 +22,11 @@ testdata/test_rcp_load
 testdata/test_rcp_balance
 testdata/test_mid_balance
 testdata/test_midi_timing
+testdata/test_coremidi_input
+testdata/test_midi_in
+testdata/test_midi_in_aqua
+testdata/test_rcd_clock
+testdata/midi_virtual_keyboard
 
 # ASan harness binaries and symbols
 testdata/*_asan

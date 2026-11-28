@@ -517,8 +517,25 @@ int STed_MeasureConversion( int tr ) {
 
   int i;
   int c=rcd->stepcount;
+  extern int barlen;  /* steps per measure (record.c); 0 before recording setup */
 
   if ( rcd->bar[tr]>=0 || rcd->step[tr]>=0 ) return 0;
+
+  /* Nov.29.2026: a track with no measure table (e.g. the empty track
+     being recorded) fell through to the bogus "i=MAX_BAR" path below
+     and displayed measure 2048. Convert linearly instead. */
+  if ( bar_st[tr][0] < 0 ) {
+    if ( barlen > 0 && c >= 0 ) {
+      rcd->active[tr]=1;
+      rcd->bar[tr] = c/barlen + 1;
+      rcd->step[tr] = c%barlen;
+    } else {
+      rcd->active[tr]=1;
+      rcd->bar[tr]=0;
+      rcd->step[tr]=0;
+    }
+    return 0;
+  }
 
 #if 0
   if ( (poft&0xffff)==0 ) {
@@ -534,8 +551,12 @@ int STed_MeasureConversion( int tr ) {
     i++;
   }
   i--;
-  
-  if ( i==MAX_BAR-1 ) {   /* measures ended */
+
+  /* Nov.29.2026: when c runs past the end of a (terminated) table,
+     i becomes MAX_BAR, not MAX_BAR-1, so the ended-check never fired
+     and step was computed from an out-of-bounds bar_st[tr][MAX_BAR].
+     Treat anything at or beyond MAX_BAR-1 as ended. */
+  if ( i>=MAX_BAR-1 ) {   /* measures ended */
     rcd->bar[tr]=0;
     rcd->step[tr]=0;
     rcd->active[tr]=0;

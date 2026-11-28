@@ -8,7 +8,10 @@
 
 #import "rcp_player.h"
 #import "CoreMIDIRCPPlayer.h"
-#include "rcddef.h"
+/*  NOTE: a plain "rcddef.h" include resolves to sted2/itor/rcddef.h (a
+    different, incompatible RCD_HEAD layout) via Xcode's headermap.
+    Use a relative path to get the real one.  */
+#include "../../rcddef.h"
 
 #include <CoreMIDI/CoreMIDI.h>				/*  for MIDI input/output  */
 #include <CoreAudio/CoreAudio.h>			/*  for timing functions  */

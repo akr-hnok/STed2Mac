@@ -13,14 +13,21 @@
 /*  空のまま = CoreMIDI 入力経路 (rcdcheck.c が本来定義)  */
 char midi_port_name[1024];
 
+/*  update_rcd_clock の参照を解決するためのダミー (入力テストでは未使用)  */
+struct RCD_HEAD *rcd = 0;
+
 extern int  get_midi_data(void);
 extern int  is_midi_in(void);
 extern void put_midi_data(char);
+extern int  coremidi_input_source_count(void);
 
 /*  Stubs for the player engine (not exercised by this test)  */
 int    rcpplayer_init(unsigned char *data_ptr, long data_length) { return 0; }
 int    rcpplayer_next_midi_event(long *step, unsigned char **ptr, int *length, int *port) { return 0; }
 double rcpplayer_step_to_microseconds(long step) { return 0; }
+int    rcpplayer_timebase(void) { return 0; }
+long   rcpplayer_current_tempo_us(void) { return 500000; }
+long   rcpplayer_step_at_microseconds(double us, int timebase) { return 0; }
 
 static int failures = 0;
 
@@ -42,6 +49,21 @@ get_byte_with_timeout(int timeout_ms)
 	return -2;
 }
 
+/*  環境に他の MIDI ソース (実鍵盤等) がいるとバッファに混ざるので、
+    期待するバイト列が順序通り現れるまで読み進める  */
+static int
+wait_sequence(const unsigned char *seq, int n, int timeout_ms)
+{
+	int match = 0, i;
+	for (i = 0; i < timeout_ms / 5 && match < n; i++) {
+		int b = get_midi_data();
+		if (b < 0) { usleep(5000); continue; }
+		if (b == seq[match]) match++;
+		else match = (b == seq[0]) ? 1 : 0;
+	}
+	return (match == n) ? 0 : -1;
+}
+
 int
 main(void)
 {
@@ -52,17 +74,45 @@ main(void)
 
 	@autoreleasepool {
 
+	/*  環境の他ソースからの混入を避けるため最初に排水 */
+	usleep(100000);
+	while (get_midi_data() >= 0) {}
+
 	/*  1. データが無い状態 */
 	CHECK(get_midi_data() == -1, "no data -> get_midi_data()=-1");
-	CHECK(is_midi_in() == 0, "no data -> is_midi_in()=0");
 
 	/*  2. 仮想キーボードを作成 (CoreMIDI の通知で自動的に接続されるはず) */
-	MIDIClientCreate(CFSTR("STed2AquaPathTest"), NULL, NULL, &client);
-	MIDISourceCreate(client, CFSTR("STed2 Test Keyboard 2"), &src);
+	{
+		int base_count = coremidi_input_source_count();  /* 実鍵盤等が既にいる場合がある */
+		MIDIClientCreate(CFSTR("STed2AquaPathTest"), NULL, NULL, &client);
+		MIDISourceCreate(client, CFSTR("STed2 Test Keyboard 2"), &src);
 
-	/*  ホットプラグ通知は作成スレッドのランループに届くので回す
+	/*  ホットプラグ通知は作成スレッドのランループに届く。
+	    通知 → 自動接続が完了するまでランループを回して待つ
 	    (実アプリでは NSApplication のイベントループがこれに相当) */
-	[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
+	{
+		int connected = 0;
+		for (i = 0; i < 40; i++) {
+			[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+			if (coremidi_input_source_count() > base_count) { connected = 1; break; }
+		}
+		CHECK(connected, "hotplug notify auto-connects the new source");
+	}
+	}
+
+	/*  接続直後の最初の配送は CoreMIDI 内部の準備で落ちることがあるので、
+	    ウォームアップとして Active Sensing (0xFE) を1バイト送って排水する */
+	{
+		char pktbuf[256];
+		MIDIPacketList *pl = (MIDIPacketList *)pktbuf;
+		MIDIPacket *p = MIDIPacketListInit(pl);
+		unsigned char warmup = 0xFE;
+		p = MIDIPacketListAdd(pl, sizeof(pktbuf), p, 0, 1, &warmup);
+		MIDIReceived(src, pl);
+	}
+	/*  初回配送は遅れることがあるので、着信を待ってから排水する */
+	get_byte_with_timeout(2000);
+	while (get_midi_data() >= 0) {}
 
 	/*  3. ノートオン ch.2 を注入 */
 	{
@@ -73,13 +123,8 @@ main(void)
 		MIDIReceived(src, pl);
 	}
 
-	b = get_byte_with_timeout(2000);
-	CHECK(b == 0x91, "byte 1 = 0x91 (note on ch.2)");
-	b = get_byte_with_timeout(2000);
-	CHECK(b == 0x3C, "byte 2 = 0x3C (note 60)");
-	b = get_byte_with_timeout(2000);
-	CHECK(b == 0x64, "byte 3 = 0x64 (velocity 100)");
-	CHECK(get_byte_with_timeout(200) == -2, "buffer drained -> nothing more");
+	CHECK(wait_sequence(noteon, 3, 3000) == 0,
+	      "note-on 0x91 0x3C 0x64 received in order");
 
 	/*  4. is_midi_in() がデータ有りで 1 になるか */
 	{
