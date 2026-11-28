@@ -933,6 +933,8 @@ static int set_tempo_track ( RCP_DATA *rcp ) {
 	/* Memory exhaust */
 	return 1;
       }
+      /*  realloc() may have moved the buffer; refresh the write cursor  */
+      data = rcp->smf_tempo_track;
     }
 
     if ( t->next != NULL )

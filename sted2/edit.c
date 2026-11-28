@@ -148,7 +148,7 @@ static void ed_ch_stgt(int, int, int, int, int);
 /***************************/
 void	trk_ed()
 {
-  int	po,ad,cx,cy,i,j,ke,kc,sh,rc,cs,xx,mdc,mdiv=0,tcp=0,tcs=0;
+  int	po,ad,cx,cy,i,j,ke,kc,sh=0,rc,cs,xx,mdc,mdiv=0,tcp=0,tcs=0; /* sh=0: Nov.29.2026 (was read uninitialized) */
   int	r_ad,r_ln;
   char	tmp0[256];
   int   last_ontime=0; /* Aug.28.1998 Daisuke nagano */

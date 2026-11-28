@@ -32,17 +32,17 @@ void H_PRINT ( char * s1, char *s2, char *s3 ) {
     curses_cls_eol();
 
     curses_tlocate(x,y);
-    if (s1!="") {
+    if (s1[0]!=0) {
       curses_tputs(s1);
       l=strlen(s1);
     }
 
-    if (s2!="") {
+    if (s2[0]!=0) {
       curses_tputs(s2);
       l+=strlen(s2);
     }
 
-    if (s3!="") {
+    if (s3[0]!=0) {
       curses_tputs(s3);
       l+=strlen(s3);
     }
@@ -55,21 +55,21 @@ void H_PRINT ( char * s1, char *s2, char *s3 ) {
     XSTed_cls_eol();
 
     XSTed_tlocate(x,y);
-    if (s1!="") {
+    if (s1[0]!=0) {
       c=XSTed_tcolor(3);
       XSTed_tputs(s1);
       XSTed_tcolor(c);
       l=strlen(s1);
     }
 
-    if (s2!="") {
+    if (s2[0]!=0) {
       c=XSTed_tcolor(2);
       XSTed_tputs(s2);
       XSTed_tcolor(c);
       l+=strlen(s2);
     }
 
-    if (s3!="") {
+    if (s3[0]!=0) {
       c=XSTed_tcolor(1);
       XSTed_tputs(s3);
       XSTed_tcolor(c);
@@ -93,17 +93,17 @@ void H_PRINT2 ( char *s1, char *s2, char *s3 ) {
 
   if ( isconsole ) {
     curses_tlocate(x,y);
-    if (s1!="") {
+    if (s1[0]!=0) {
       curses_tputs(s1);
       l=strlen(s1);
     }
 
-    if (s2!="") {
+    if (s2[0]!=0) {
       curses_tputs(s2);
       l+=strlen(s2);
     }
 
-    if (s3!="") {
+    if (s3[0]!=0) {
       curses_tputs(s3);
       l+=strlen(s3);
     }
@@ -114,21 +114,21 @@ void H_PRINT2 ( char *s1, char *s2, char *s3 ) {
 
     int c;
     XSTed_tlocate(x,y);
-    if (s1!="") {
+    if (s1[0]!=0) {
       c=XSTed_tcolor(3);
       XSTed_tputs(s1);
       XSTed_tcolor(c);
       l=strlen(s1);
     }
 
-    if (s2!="") {
+    if (s2[0]!=0) {
       c=XSTed_tcolor(2);
       XSTed_tputs(s2);
       XSTed_tcolor(c);
       l+=strlen(s2);
     }
 
-    if (s3!="") {
+    if (s3[0]!=0) {
       c=XSTed_tcolor(1);
       XSTed_tputs(s3);
       XSTed_tcolor(c);

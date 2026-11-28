@@ -297,7 +297,7 @@ int	main(int argc,char *argv[])
     exit(1);
   }
 
-  if( (int)rcd==0 ) {
+  if( rcd==NULL ) {
     B_PRINT(_("RCD is not running.\n"));exit(1);
   }else{
     if( strcmp(rcd_version,"3.01")<0 || strcmp(rcd_version,"3.09")>0 ){
@@ -408,11 +408,12 @@ realc:
   strmfe(tmp0,argv[0],"cf2");defload(tmp0,2);
   /*		1997-07-20	STed2.cf2があればそれも読み込むようにした*/
 
-  if ( strlen(getenv("HOME")) < sizeof(tmp0)-9 ) {
-    strcpy(tmp0, getenv("HOME"));
+  { char *home_env = getenv("HOME");  /* may be NULL (Nov.29.2026) */
+  if ( home_env!=NULL && strlen(home_env) < sizeof(tmp0)-9 ) {
+    strcpy(tmp0, home_env);
     strcat(tmp0, "/.sted2rc");
     defload(tmp0, 2);  /* Mar.05.1999 */
-  }
+  } }
 
   if(tm_lag==0){tm_lag=8000;}
   cmdflagold=cmdflag;

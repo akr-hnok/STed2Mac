@@ -1,3 +1,21 @@
+2026-11-29  Akira <akr-hnok>  (legacy code audit, part 1)
+
+	Audit of the legacy codebase (570 build warnings + clang static
+	analyzer). Fixed the confirmed high-value bugs; the rest is
+	documented in doc/audit-2026-11-29.md.
+
+	* sted2/sayleen/rcptomid.c: use-after-free in the tempo track
+	  writer: realloc() of rcp->smf_tempo_track could move the buffer
+	  while the cached write cursor 'data' still pointed at the old
+	  allocation (trigger: >64KB of tempo events in one song).
+	* sted2/sted.c: (int)rcd==0 truncated the pointer on 64-bit; use
+	  a NULL comparison. getenv("HOME") was passed to strlen without
+	  a NULL check (crashes when HOME is unset).
+	* sted2/sub/hprint.c: 12x sN!="" compared pointers against a
+	  string literal instead of testing for an empty string.
+	* sted2/edit.c: 'sh' could be read uninitialized in the MIDI
+	  input wait loop; initialize it.
+
 2026-11-29  Akira <akr-hnok>  (mix_out implementation)
 
 	The record screen's OUT MODE:THRU did not output anything: it goes
