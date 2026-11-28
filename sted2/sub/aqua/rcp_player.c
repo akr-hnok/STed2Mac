@@ -80,6 +80,29 @@ rcpplayer_step_to_microseconds(long step)
 	return sPlayer.last_tempo_us + ((double)(step - sPlayer.last_tempo_step) / sPlayer.rcp.timebase) * sPlayer.last_tempo;
 }
 
+int
+rcpplayer_timebase(void)
+{
+	return sPlayer.rcp.timebase;
+}
+
+long
+rcpplayer_current_tempo_us(void)
+{
+	return sPlayer.last_tempo;
+}
+
+long
+rcpplayer_step_at_microseconds(double us, int timebase)
+{
+	/*  Inverse of rcpplayer_step_to_microseconds(), with an explicitly
+	    given timebase (the RCP data may not provide one when recording
+	    into an empty buffer)  */
+	if (sPlayer.last_tempo <= 0 || timebase <= 0)
+		return 0;
+	return sPlayer.last_tempo_step + (long)((us - sPlayer.last_tempo_us) * timebase / sPlayer.last_tempo);
+}
+
 static void
 decrement_step(int delta_step, int *min_track, int *min_note, int *min_step)
 {

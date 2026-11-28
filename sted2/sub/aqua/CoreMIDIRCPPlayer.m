@@ -8,6 +8,7 @@
 
 #import "rcp_player.h"
 #import "CoreMIDIRCPPlayer.h"
+#include "rcddef.h"
 
 #include <CoreMIDI/CoreMIDI.h>				/*  for MIDI input/output  */
 #include <CoreAudio/CoreAudio.h>			/*  for timing functions  */
@@ -530,6 +531,44 @@ dump_debug_rcp(void)
 
 #define ConvertMicrosToHostTime(t) (AudioConvertNanosToHostTime((t) * 1000))
 
+extern struct RCD_HEAD *rcd;
+
+/*  Recording support: free-running RCD clock (see header)  */
+static int sFreeRun = 0;
+static int sFreeRunTimebase = 0;
+
+void
+set_coremidi_rcpplayer_freerun(int on, int timebase)
+{
+	sFreeRun = on;
+	sFreeRunTimebase = timebase;
+}
+
+/*  Drive the RCD status fields from the host clock, like the X68000
+    RCD daemon did: rcd->stepcount advances with the tempo map, and
+    rcd->panel_tempo mirrors the current tempo for the record screen  */
+static void
+update_rcd_clock(void)
+{
+	double elapsed_us;
+	long curstep, tempo_us;
+	int tb;
+	if (rcd == NULL)
+		return;
+	elapsed_us = AudioConvertHostTimeToNanos(AudioGetCurrentHostTime() - sStartTimeStamp) / 1000.0;
+	tb = rcpplayer_timebase();
+	if (tb <= 0)
+		tb = sFreeRunTimebase;
+	curstep = rcpplayer_step_at_microseconds(elapsed_us, tb);
+	if (curstep < 0)
+		curstep = 0;
+	rcd->stepcount = (int)curstep;
+	tempo_us = rcpplayer_current_tempo_us();
+	if (tempo_us <= 0)
+		tempo_us = 500000;
+	rcd->panel_tempo = (int)(60000000L / tempo_us);
+}
+
 /*  Player engine; to be called after rcpplayer_init() in a separate thread  */
 void
 rcpplayer_engine(void)
@@ -540,7 +579,7 @@ rcpplayer_engine(void)
 	int length, port;
 	OSStatus sts;
 	MIDITimeStamp waitPerMIDIByte[kMaxNumberOfPorts];
-	
+
 	sStartTimeStamp = AudioGetCurrentHostTime();
 	currentTime = sStartTimeStamp;
 
@@ -548,7 +587,7 @@ rcpplayer_engine(void)
 		waitPerMIDIByte[port] = ConvertMicrosToHostTime(sWaitPerMIDIByte[port]);
 		sNextEarliestTimeForPort[port] = sStartTimeStamp;
 	}
-	
+
 	prefetchTime = ConvertMicrosToHostTime(kMaxPrefetchMicroseconds);
 	offsetTime = ConvertMicrosToHostTime(sOffsetMIDITime);
 
@@ -556,9 +595,18 @@ rcpplayer_engine(void)
 		if (length == 0 || ptr[0] == 0xff)
 			continue;
 		nextEventTime = sStartTimeStamp + ConvertMicrosToHostTime(rcpplayer_step_to_microseconds(step));
-		if (nextEventTime > currentTime + prefetchTime) {
-			usleep(AudioConvertHostTimeToNanos(nextEventTime - currentTime - prefetchTime) / 1000);
+		while (nextEventTime > currentTime + prefetchTime) {
+			MIDITimeStamp napTime = nextEventTime - currentTime - prefetchTime;
+			/*  In free-run (recording) mode, wake up periodically to drive
+			    the RCD clock even during long gaps without events  */
+			if (sFreeRun && napTime > ConvertMicrosToHostTime(50000))
+				napTime = ConvertMicrosToHostTime(50000);
+			usleep(AudioConvertHostTimeToNanos(napTime) / 1000);
 			currentTime = AudioGetCurrentHostTime();
+			if (sFreeRun)
+				update_rcd_clock();
+			if (sStopPlaying)
+				break;
 		}
 	//	printf("step %ld, nextTime %qd, port %d, length %d, %02x %02x %02x\n",
 	//		step, nextTime, port, length, (int)ptr[0], (int)ptr[1], (int)ptr[2]);
@@ -594,8 +642,16 @@ rcpplayer_engine(void)
 			}
 		}
 #endif
+		update_rcd_clock();
 		if (sStopPlaying)
 			break;
+	}
+
+	/*  Free-run (recording) mode: keep the RCD clock running even after
+	    all song events have been sent, until stop is requested  */
+	while (sFreeRun && !sStopPlaying) {
+		usleep(2000);
+		update_rcd_clock();
 	}
 }
 

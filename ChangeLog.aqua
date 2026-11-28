@@ -1,3 +1,24 @@
+2026-11-29  Akira <akr-hnok>  (recording clock)
+
+	Fixed realtime recording never progressing on Aqua: nothing drove
+	rcd->stepcount, the role of the X68000 RCD daemon's tempo clock, so
+	the record counter stayed at MEAS/STEP = ----/--- and every event
+	was timestamped step 0. The CoreMIDI player engine now updates
+	rcd->stepcount and rcd->panel_tempo from the host clock and the
+	song's tempo map. record.c enables a free-run mode in which the
+	clock keeps running after all song events are sent (an empty record
+	buffer has none); the song's own timebase is used when available,
+	otherwise the record screen's tbase. Verified with
+	testdata/test_rcd_clock.m: exactly 48 steps/0.5s at 120 BPM with
+	timebase 48, and legacy (non-freerun) playback is unaffected.
+
+	* sted2/sub/aqua/CoreMIDIRCPPlayer.m, CoreMIDIRCPPlayer.h:
+	update_rcd_clock() and set_coremidi_rcpplayer_freerun(); the
+	prefetch wait now wakes periodically in free-run mode.
+	* sted2/sub/aqua/rcp_player.c, rcp_player.h: tempo-map accessors
+	rcpplayer_timebase/current_tempo_us/step_at_microseconds.
+	* sted2/record.c: bracket recording with freerun on/off.
+
 2026-11-29  Akira <akr-hnok>  (MIDI IN display)
 
 	The environment screen showed "MIDI IN: NoConnect" whenever

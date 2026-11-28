@@ -14,6 +14,11 @@ extern void play_coremidi_rcpplayer(char *rcp_data_ptr, int data_length);
 extern void stop_coremidi_rcpplayer(void);
 extern void exit_coremidi_rcpplayer(void);
 
+/*  Recording support: keep the RCD clock (rcd->stepcount) running even
+    after all song events have been sent. timebase is used when the RCP
+    data does not provide one (e.g. recording into an empty buffer).  */
+extern void set_coremidi_rcpplayer_freerun(int on, int timebase);
+
 /*  MIDI input (keyboard recording) support  */
 extern int  coremidi_input_get_byte(void);
 extern int  coremidi_input_available(void);

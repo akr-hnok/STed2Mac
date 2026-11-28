@@ -161,6 +161,10 @@ restart:
 
   if(metoro_trk>=0){dtr=metoro_trk;}
 
+#if defined(USE_AQUA)
+  { extern void set_coremidi_rcpplayer_freerun( int, int );
+    set_coremidi_rcpplayer_freerun( 1, tbase ); }  /* Nov.29.2026 */
+#endif
   (*rcd->begin)();
 
   rec_mt_change(1);rec_mt_change(1);
@@ -365,6 +369,10 @@ restart:
   stc-=co;put_delta(ad,stc);ad+=d_byte;
   dat[ad++]=0xff;dat[ad++]=0x2f;
   (*rcd->end)();
+#if defined(USE_AQUA)
+  { extern void set_coremidi_rcpplayer_freerun( int, int );
+    set_coremidi_rcpplayer_freerun( 0, 0 ); }  /* Nov.29.2026 */
+#endif
 
   B_LOCATE(1,6);B_PRINT(_("Recording finished."));
 
