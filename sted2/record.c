@@ -207,13 +207,24 @@ restart:
   if(topmeas>1){stm=topmeas;}
 
   while(1){
-    int nst;
+    int nst,nbar=1;
     /*usleep(100); /* Dec.07.1999 Daisuke Nagano */
+#if defined(USE_AQUA)
+    /* Nov.29.2026: the recording display cannot use the track measure
+       table here: the metronome/record track's table terminates right
+       after the count-in, and STed_MeasureConversion() then pins
+       bar/step to 0 forever (the X68000 RCD expanded the metronome
+       loop instead). Convert linearly from barlen. */
+    { int c=rcd->stepcount;
+      if(barlen>0 && c>=0){nbar=c/barlen+1;nst=c%barlen;}else{nst=0;} }
+#else
     STed_MeasureConversion(dtr);
     nst=rcd->step[dtr];          /* Dec.11.1998 Daisuke Nagano */
+    nbar=rcd->bar[dtr];
+#endif
 
     if(nst!=ost || beat1==1){
-      B_LOCATE(13,14);B_PRINT(fstr(rcd->bar[dtr]-2+stm,4));
+      B_LOCATE(13,14);B_PRINT(fstr(nbar-2+stm,4));
       if(beat1>1){B_LOCATE(18,14);B_PRINT(fstr(((nst+1)>>1),3));}
       ost=nst;
 

@@ -1,3 +1,18 @@
+2026-11-29  Akira <akr-hnok>  (record screen MEAS/STEP freeze)
+
+	Fixed the record screen's MEAS/STEP display never advancing. The
+	display track is the metronome/record track, whose STed-side
+	measure table is just {0, -1} (add_set counts the 0xfe end marker
+	as a boundary), so the moment stepcount passed 0 the conversion
+	took the "measures ended" path and pinned bar/step to 0 forever;
+	with nst==ost==0 the display was never updated again. The X68000
+	RCD instead expanded the metronome loop (128x16 = 2048 bars) and
+	kept returning positions. On Aqua, convert the recording position
+	linearly from barlen (record.c) instead of consulting the track
+	measure table. Playback/realtime-edit conversion is unchanged.
+
+	* sted2/record.c: linear MEAS/STEP conversion under USE_AQUA.
+
 2026-11-29  Akira <akr-hnok>  (recording clock, crash/garbage fixes)
 
 	Fixed the garbage values seen on the record screen (TEMPO: -1,
