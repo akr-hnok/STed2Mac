@@ -736,7 +736,7 @@ exit_coremidi_rcpplayer(void)
 	/* Do nothing */
 }
 
-/* ============  MIDI thru: route md_put bytes to the internal synth  ============ */
+/* ============  MIDI thru: route md_put bytes to the port A destination  ============ */
 
 static unsigned char sThruMessage[3];
 static int sThruBytesNeeded = 0;
@@ -749,11 +749,18 @@ static int sThruInSysex = 0;
 static void
 ThruDispatchMessage(void)
 {
-	if (sMusicDev == NULL || sThruBytesReceived == 0)
+	if (sThruBytesReceived == 0)
 		return;
-	MusicDeviceMIDIEvent(sMusicDev, sThruMessage[0],
-						 sThruBytesReceived > 1 ? sThruMessage[1] : 0,
-						 sThruBytesReceived > 2 ? sThruMessage[2] : 0, 0);
+	/*  Echo to the destination selected for port A (e.g. an external
+	    synth), like the X68000's single MIDI OUT. Fall back to the
+	    internal DLS synth when no destination is configured  */
+	if (sDest[0] != NULL) {
+		CoreMIDISend(sThruMessage, sThruBytesReceived, 0, 0);
+	} else if (sMusicDev != NULL) {
+		MusicDeviceMIDIEvent(sMusicDev, sThruMessage[0],
+							 sThruBytesReceived > 1 ? sThruMessage[1] : 0,
+							 sThruBytesReceived > 2 ? sThruMessage[2] : 0, 0);
+	}
 }
 
 void
@@ -770,8 +777,12 @@ coremidi_synth_put_byte(char c)
 		if (b == 0xf7) {
 			if (sThruSysexLength < kMaxMIDIMessageSize)
 				sThruSysexBuffer[sThruSysexLength++] = b;
-			if (sMusicDev != NULL && sThruSysexLength > 0)
-				MusicDeviceSysEx(sMusicDev, sThruSysexBuffer, sThruSysexLength);
+			if (sThruSysexLength > 0) {
+				if (sDest[0] != NULL)
+					CoreMIDISend(sThruSysexBuffer, sThruSysexLength, 0, 0);
+				else if (sMusicDev != NULL)
+					MusicDeviceSysEx(sMusicDev, sThruSysexBuffer, sThruSysexLength);
+			}
 			sThruInSysex = 0;
 			sThruSysexLength = 0;
 		} else if (b >= 0x80) {

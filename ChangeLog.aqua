@@ -1,3 +1,13 @@
+2026-11-29  Akira <akr-hnok>  (MIDI thru to external output)
+
+	MIDI thru echoed md_put bytes only to the internal DLS synth, so
+	nothing reached an external synth selected as the port A output.
+	Thru messages (and SysEx) now go to the destination configured for
+	port A, like the X68000's single MIDI OUT, falling back to the
+	internal synth when no destination is configured.
+
+	* sted2/sub/aqua/CoreMIDIRCPPlayer.m, sted2/sub/midi_in.c.
+
 2026-11-29  Akira <akr-hnok>  (record screen MEAS/STEP freeze)
 
 	Fixed the record screen's MEAS/STEP display never advancing. The

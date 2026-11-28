@@ -111,7 +111,8 @@ void put_midi_data ( char data ) {
 
 #if defined(USE_AQUA)
   if ( midi_port_name[0] == 0 ) {
-    /*  MIDI thru: play the byte stream on the internal DLS synth  */
+    /*  MIDI thru: echo the byte stream to the port A destination
+        (falls back to the internal DLS synth when unconfigured)  */
     coremidi_synth_put_byte( data );
     return;
   }
