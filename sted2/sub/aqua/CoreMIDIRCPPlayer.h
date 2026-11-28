@@ -17,6 +17,7 @@ extern void exit_coremidi_rcpplayer(void);
 /*  MIDI input (keyboard recording) support  */
 extern int  coremidi_input_get_byte(void);
 extern int  coremidi_input_available(void);
+extern int  coremidi_input_source_count(void);
 extern void coremidi_input_init(void);
 extern void coremidi_input_rescan(void);
 

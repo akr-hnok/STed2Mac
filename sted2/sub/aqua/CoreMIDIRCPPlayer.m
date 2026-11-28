@@ -216,6 +216,13 @@ coremidi_input_available(void)
 }
 
 int
+coremidi_input_source_count(void)
+{
+	/*  Number of MIDI sources currently connected to our input port  */
+	return sNumConnectedSources;
+}
+
+int
 coremidi_input_get_byte(void)
 {
 	unsigned int r, w;

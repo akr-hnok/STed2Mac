@@ -1439,7 +1439,15 @@ char	*mdinport()
     if ( a==NULL ) a=midi_port_name-1;
     strncpy( tmp0, a+1, 63 );
   } else {
+#if defined(USE_AQUA)
+    /*  CoreMIDI input auto-connects to all sources (Nov.29.2026)  */
+    {
+      extern int coremidi_input_source_count( void );
+      snprintf( tmp0, 63, "CoreMIDI*%-3d", coremidi_input_source_count() );
+    }
+#else
     strcpy( tmp0, "NoConnect" );
+#endif
   }
   return tmp0;
 }

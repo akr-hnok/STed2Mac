@@ -1,3 +1,15 @@
+2026-11-29  Akira <akr-hnok>  (MIDI IN display)
+
+	The environment screen showed "MIDI IN: NoConnect" whenever
+	midi_port_name was empty, even though CoreMIDI input is active in
+	that configuration. It now shows "CoreMIDI*N" with the number of
+	MIDI sources currently connected to the input port, which also
+	serves as a quick check that a keyboard is detected.
+
+	* sted2/sted.c (mdinport): Show CoreMIDI status on Aqua.
+	* sted2/sub/aqua/CoreMIDIRCPPlayer.m, CoreMIDIRCPPlayer.h:
+	Added coremidi_input_source_count().
+
 2026-11-11  Akira <akr-hnok>  (no-hardware MIDI input verification)
 
 	Verified the CoreMIDI input path end-to-end without hardware.
