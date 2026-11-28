@@ -567,6 +567,17 @@ update_rcd_clock(void)
 	if (tempo_us <= 0)
 		tempo_us = 500000;
 	rcd->panel_tempo = (int)(60000000L / tempo_us);
+	/*  Mark every track position dirty with negative values, like the
+	    X68000 RCD daemon's continuous position writes. Consumers call
+	    STed_MeasureConversion(), which only converts when bar/step is
+	    negative, to obtain the current measure/step display values  */
+	{
+		int tr;
+		for (tr = 0; tr < TRK_NUM; tr++) {
+			rcd->bar[tr] = -1;
+			rcd->step[tr] = -1;
+		}
+	}
 }
 
 /*  Player engine; to be called after rcpplayer_init() in a separate thread  */

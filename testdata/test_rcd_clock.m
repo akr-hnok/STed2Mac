@@ -37,6 +37,8 @@ main(void)
 	@autoreleasepool {
 
 	rcd = (struct RCD_HEAD *)calloc(1, sizeof(struct RCD_HEAD));
+	rcd->bar[0] = 5;   /* 非負値 = 変換済み、の状態を再現 */
+	rcd->step[0] = 3;
 
 	/*  1. フリーラン OFF (従来動作): 空データではクロックは進まない */
 	set_coremidi_rcpplayer_freerun(0, 0);
@@ -60,6 +62,8 @@ main(void)
 	CHECK(s1 >= 30 && s1 <= 70, "freerun: ~48 steps after 0.5s (+/-40%)");
 	CHECK(s2 >= 75 && s2 <= 120, "freerun: ~96 steps after 1.0s (+/-25%)");
 	CHECK(rcd->panel_tempo == 120, "freerun: panel_tempo = 120");
+	CHECK(rcd->bar[0] < 0 && rcd->step[0] < 0,
+	      "freerun: bar/step marked dirty (negative) for MeasureConversion");
 
 	/*  3. さらに進み続けるか (イベント枯渇後も停止しない) */
 	usleep(500000);

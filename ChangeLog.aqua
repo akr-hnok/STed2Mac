@@ -1,3 +1,10 @@
+2026-11-29  Akira <akr-hnok>  (recording clock, follow-up)
+
+	Also mark rcd->bar[]/step[] dirty (negative) on every clock tick,
+	like the X68000 RCD daemon's continuous position writes. Without
+	this, STed_MeasureConversion() never converts and the MEAS/STEP
+	display stays at ----/--- even though stepcount advances.
+
 2026-11-29  Akira <akr-hnok>  (recording clock)
 
 	Fixed realtime recording never progressing on Aqua: nothing drove
