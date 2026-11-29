@@ -1,3 +1,12 @@
+2026-11-30  Akira <akr-hnok>  (rhythm editor as initial edit view)
+
+	Entering the track editor on a rhythm track (trrhy & 0x80) now
+	opens the rhythm editor (rtrk_ed) directly, as if the rhythm key
+	had been pressed right after entry. Exiting the rhythm editor
+	still lands on the note editor, same as after a manual switch.
+
+	* sted2/edit.c.
+
 2026-11-29  Akira <akr-hnok>  (legacy code audit, part 1)
 
 	Audit of the legacy codebase (570 build warnings + clang static

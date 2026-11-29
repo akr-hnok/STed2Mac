@@ -156,6 +156,12 @@ void	trk_ed()
   track1=track;track2=track;
   midi_clr();;LEDMOD(0,0);LEDMOD(2,0);inmd_disp();home2(512);
 
+  /* Nov.30.2026: open the rhythm editor first for rhythm tracks,
+     like pressing the rhythm key (0x52) right after entry */
+  if( trrhy[track]&0x80 ){
+    B_CLR_AL();cons_md(0);rtrk_ed(0,0);
+  }
+
 track_edit_top:
   size_max(track);
 
