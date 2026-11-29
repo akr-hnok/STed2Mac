@@ -25,6 +25,12 @@ Building on modern macOS
 (2026-11-11 entry) for the details of what had to be fixed for the
 modern toolchain.
 
+  As of November 2026 the port is fully usable (the "barely
+functional" note above dates back to 2003): RCP loading/playback,
+realtime recording from a MIDI keyboard, MIDI thru, the on-screen
+keyboard, and playback/recording with external hardware synths all
+work on Apple Silicon.
+
 
 MIDI devices on modern macOS
 ============================
@@ -60,10 +66,22 @@ IAC Driver -> "Device is online") and point the output to its bus:
 Setup. Note that no MIDI clock is sent, so this is for using the
 AU instruments purely as sound modules.)
 
-Input: a USB-MIDI keyboard works out of the box. Enter the record
-screen and play; recording starts on the first note, and the keys
-are audible through MIDI thru on the internal synth. Devices can
-be plugged/unplugged while STed2 is running.
+Input: a USB-MIDI keyboard works out of the box. Devices can be
+plugged/unplugged while STed2 is running; all connected sources
+are picked up automatically.
+
+Recording: enter the record screen and play; recording starts on
+the first note. The MEAS/STEP counter and TEMPO display advance
+with the song tempo. Press ESC to finish; the recorded events are
+kept on the track.
+
+MIDI thru: incoming MIDI is echoed to the destination selected
+for port A (e.g. an external synth), falling back to the internal
+synth when no destination is configured. In the record screen the
+'O' key toggles this (OUT MODE: THRU/OFF); in the edit screens it
+is enabled with "#thrumode=on" in sted2.cnf. The on-screen
+keyboard (mkeyb) and the initial exclusive (GM reset etc.) sends
+use the same output path.
 
   If a legacy serial MIDI interface is needed instead, set
 "#midi_port=/dev/cu.usbserial-XXX" in sted2.cnf (this disables the
